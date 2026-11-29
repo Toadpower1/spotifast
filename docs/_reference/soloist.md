@@ -128,14 +128,19 @@ available.
 A build Spotifast has not run here before is on trial until it plays or keeps
 running for five minutes. If it crashes twice in a row before then, after it
 has started, Spotifast stops using it on this computer and goes back to the
-build it replaced, which stays installed until the new one has proved itself.
-A clean exit, an expired build or a stop Spotifast asked for never counts. When
-there is no earlier build to go back to, as on a new installation, Soloist's
-status asks you to use the built-in player until Spotify publishes a new
-build. Spotifast never starts the crashing build again: while it runs an
-earlier build it checks daily for a newer one, and each time Soloist starts
-without a working build it checks Spotify's server, then tries any build other
-than the one that crashed.
+build it replaced, which stays installed. A build that has worked here gets
+one more chance: if it later crashes soon after starting three times in a row,
+before it plays, without a good run between, it is treated the same way. A
+clean exit, an expired build or a stop Spotifast asked for never counts. When
+there is no earlier build to go back to, as on a new installation, Spotifast
+first checks Spotify's server for a different build and tries it; if there is
+none, Soloist's status asks you to use the built-in player until Spotify
+publishes a new build. Spotifast never starts the crashing build again: while
+it runs an earlier build it checks daily for a newer one, and each time
+Soloist starts without a working build it checks Spotify's server, then tries
+any build other than the one that crashed. Besides an update waiting to be
+applied, Spotifast keeps two builds installed: the one it runs and the one
+before it.
 
 Downloads come directly from `soloist-builds.spotifycdn.com` over HTTPS.
 Spotifast does not bundle or mirror Spotify's executable. Archive extraction
@@ -189,6 +194,9 @@ copy is converted to 44.1 kHz. Visualizers receive audio after EQ and before
 volume, so zero volume still animates. Spotify's reported volume controls the
 final output gain, including changes made from another Spotify client. A slider
 moved in Spotifast or a skin is heard at once, and Soloist is told behind it.
+Soloist takes the volume of each audio stream it opens as its own, usually
+full, so a level it reports in the first two seconds of a song is answered
+with the level you left it at rather than kept.
 
 The route holds about 60 ms of audio, or two graph cycles if those are longer,
 so a late wake-up in Soloist doesn't become a dropout. When that margin runs
@@ -203,7 +211,10 @@ PipeWire's own data loops, which rtkit runs at its maximum of 20. Spotifast
 starts Soloist with a 200 ms realtime CPU limit (`RLIMIT_RTTIME`), which rtkit
 requires: an audio thread that ran that long without sleeping would be stopped
 by the kernel, and Spotifast would start Soloist again, rather than let it hold
-a CPU. `spotifast.log` says when that happens.
+a CPU. `spotifast.log` says when that happens. A computer that already allows
+realtime threads less than that keeps its own limit, because only an
+administrator could raise it. Where it allows none at all, Soloist still
+starts, its audio threads stay out of realtime, and playback carries on.
 
 Spotifast checks what each thread really runs at rather than trusting rtkit's
 answer. rtkit allows only so many requests in a burst, and a browser starting
@@ -221,13 +232,18 @@ needs no extra command-line tools, virtual audio driver, or persistent audio
 configuration. The private input is not a default device or a system-wide
 filter. No microphone or system mix is captured, and samples are never saved
 to disk. Pausing clears buffered samples; closing Soloist removes the route.
-If PipeWire is unavailable at startup, Soloist uses its ordinary output and
-EQ and visualizer controls stay hidden. A route that fails during playback
+If PipeWire is unavailable at startup, or runs without any sound card or
+output of its own (beside PulseAudio, for screen sharing and cameras), Soloist
+uses its ordinary output and EQ and visualizer controls stay hidden. In the
+second case Spotifast keeps Soloist off PipeWire, which would otherwise take
+its audio where nothing plays it. A route that fails during playback
 does not stop the player: Spotifast rebuilds the route up to three times while
 Soloist keeps running, and restarts the player as described under Setup only
 if that does not work. Only Soloist's own audio reaches the EQ, the visualizers
-and the output: if PipeWire links anything else into the private input,
-Spotifast removes the link, and the input is silent until it has gone.
+and the output: if PipeWire links anything else into the private input
+and the link is still there a second later, Spotifast removes it, and the
+input is silent until it has gone. The second lets programs that try every
+output at startup, as Wine and Proton games do, finish their test.
 
 Linux without PipeWire keeps Soloist's direct output, without EQ or visualizers.
 The Mac and Windows routes are described below. Local files and full queue

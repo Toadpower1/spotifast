@@ -1551,7 +1551,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 [[package]]
 name = "ecolor"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 dependencies = [
  "bytemuck",
  "emath",
@@ -1561,7 +1561,7 @@ dependencies = [
 [[package]]
 name = "eframe"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1596,7 +1596,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 dependencies = [
  "accesskit",
  "ahash",
@@ -1617,7 +1617,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1636,7 +1636,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -1658,7 +1658,7 @@ dependencies = [
 [[package]]
 name = "egui_extras"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 dependencies = [
  "ahash",
  "egui",
@@ -1674,7 +1674,7 @@ dependencies = [
 [[package]]
 name = "egui_glow"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 dependencies = [
  "bytemuck",
  "egui",
@@ -1693,7 +1693,7 @@ checksum = "252afb9ae5eaa683babdc6a068b3f5726eb19e05070c731f9b2a23a7c3e8ed34"
 [[package]]
 name = "emath"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 dependencies = [
  "bytemuck",
  "serde",
@@ -1803,7 +1803,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1829,7 +1829,7 @@ dependencies = [
 [[package]]
 name = "epaint_default_fonts"
 version = "0.36.2"
-source = "git+https://github.com/crmne/egui?rev=96c9740d53bb388f4dd7d8303d404a8148836909#96c9740d53bb388f4dd7d8303d404a8148836909"
+source = "git+https://github.com/crmne/egui?rev=06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa#06da5ee2b57c16d5b2fb5240c7b22aaf305e1cfa"
 
 [[package]]
 name = "equivalent"
@@ -3449,7 +3449,7 @@ dependencies = [
 [[package]]
 name = "librespot-audio"
 version = "0.8.0"
-source = "git+https://github.com/crmne/librespot?rev=8ba22cd44168155b490e56aba80875771f27b75c#8ba22cd44168155b490e56aba80875771f27b75c"
+source = "git+https://github.com/crmne/librespot?rev=9cfb94f5fefcb10867926954ee45ce933486d8cd#9cfb94f5fefcb10867926954ee45ce933486d8cd"
 dependencies = [
  "aes 0.8.4",
  "bytes",
@@ -3468,7 +3468,7 @@ dependencies = [
 [[package]]
 name = "librespot-connect"
 version = "0.8.0"
-source = "git+https://github.com/crmne/librespot?rev=8ba22cd44168155b490e56aba80875771f27b75c#8ba22cd44168155b490e56aba80875771f27b75c"
+source = "git+https://github.com/crmne/librespot?rev=9cfb94f5fefcb10867926954ee45ce933486d8cd#9cfb94f5fefcb10867926954ee45ce933486d8cd"
 dependencies = [
  "futures-util",
  "librespot-core",
@@ -3487,7 +3487,7 @@ dependencies = [
 [[package]]
 name = "librespot-core"
 version = "0.8.0"
-source = "git+https://github.com/crmne/librespot?rev=8ba22cd44168155b490e56aba80875771f27b75c#8ba22cd44168155b490e56aba80875771f27b75c"
+source = "git+https://github.com/crmne/librespot?rev=9cfb94f5fefcb10867926954ee45ce933486d8cd#9cfb94f5fefcb10867926954ee45ce933486d8cd"
 dependencies = [
  "aes 0.8.4",
  "base64 0.22.1",
@@ -3545,7 +3545,7 @@ dependencies = [
 [[package]]
 name = "librespot-metadata"
 version = "0.8.0"
-source = "git+https://github.com/crmne/librespot?rev=8ba22cd44168155b490e56aba80875771f27b75c#8ba22cd44168155b490e56aba80875771f27b75c"
+source = "git+https://github.com/crmne/librespot?rev=9cfb94f5fefcb10867926954ee45ce933486d8cd#9cfb94f5fefcb10867926954ee45ce933486d8cd"
 dependencies = [
  "async-trait",
  "bytes",
@@ -3562,7 +3562,7 @@ dependencies = [
 [[package]]
 name = "librespot-oauth"
 version = "0.8.0"
-source = "git+https://github.com/crmne/librespot?rev=8ba22cd44168155b490e56aba80875771f27b75c#8ba22cd44168155b490e56aba80875771f27b75c"
+source = "git+https://github.com/crmne/librespot?rev=9cfb94f5fefcb10867926954ee45ce933486d8cd#9cfb94f5fefcb10867926954ee45ce933486d8cd"
 dependencies = [
  "log",
  "oauth2",
@@ -3576,7 +3576,7 @@ dependencies = [
 [[package]]
 name = "librespot-playback"
 version = "0.8.0"
-source = "git+https://github.com/crmne/librespot?rev=8ba22cd44168155b490e56aba80875771f27b75c#8ba22cd44168155b490e56aba80875771f27b75c"
+source = "git+https://github.com/crmne/librespot?rev=9cfb94f5fefcb10867926954ee45ce933486d8cd#9cfb94f5fefcb10867926954ee45ce933486d8cd"
 dependencies = [
  "form_urlencoded",
  "futures-util",
@@ -3597,7 +3597,7 @@ dependencies = [
 [[package]]
 name = "librespot-protocol"
 version = "0.8.0"
-source = "git+https://github.com/crmne/librespot?rev=8ba22cd44168155b490e56aba80875771f27b75c#8ba22cd44168155b490e56aba80875771f27b75c"
+source = "git+https://github.com/crmne/librespot?rev=9cfb94f5fefcb10867926954ee45ce933486d8cd#9cfb94f5fefcb10867926954ee45ce933486d8cd"
 dependencies = [
  "protobuf",
  "protobuf-codegen",

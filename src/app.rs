@@ -705,8 +705,9 @@ pub struct App {
     /// A play request made while the local engine was still connecting; it
     /// starts the moment the engine reports ready.
     queued_play: Option<PlayRequest>,
-    /// Last list sent to local playback. Used for autoplay because librespot
-    /// cannot continue a list without a context URI.
+    /// Last list, or song on its own, sent to local playback: what autoplay
+    /// asks Spotify to follow when it ends with nothing after it (see
+    /// `autoplay_list`).
     local_list: Option<Vec<String>>,
     /// Activated receiver waiting to appear in Spotify's device list.
     pending_transfer_to: Option<(String, Instant)>,
@@ -6477,10 +6478,14 @@ impl App {
                     }
                     // Disk progress is adopted only if Spotify's snapshot
                     // still matches.
-                    self.backend.send(Command::LoadPlaylistCache {
-                        id: id.clone(),
-                        generation,
-                    });
+                    let page = self.playlist_pages.entry(id.clone()).or_default();
+                    if !page.cache_checked && page.cache_requested != Some(generation) {
+                        page.cache_requested = Some(generation);
+                        self.backend.send(Command::LoadPlaylistCache {
+                            id: id.clone(),
+                            generation,
+                        });
+                    }
                 }
                 if self.network_reachable {
                     self.request_contains(vec![format!("spotify:playlist:{id}")]);
@@ -10755,7 +10760,7 @@ impl App {
                 self.queued_play = None;
                 let mut load = local_load(&request, shuffle);
                 load.repeat = Some(self.local_repeat());
-                self.local_list = load.context_uri.is_none().then(|| load.uris.clone());
+                self.local_list = autoplay_list(&load);
                 let shuffle_after = shuffle && load.shuffle.is_none() && !load.uris.is_empty();
                 self.backend.player(PlayerCommand::Load(load));
                 if shuffle_after {
@@ -14592,6 +14597,8 @@ impl App {
         self.sync_media_controls(ctx);
         self.sync_window_title(ctx);
         self.remember_geometry(ctx);
+        #[cfg(windows)]
+        self.refit_undersized_window(ctx);
         #[cfg(target_os = "macos")]
         self.sync_notch_widget(ctx);
         #[cfg(target_os = "macos")]
@@ -14626,6 +14633,51 @@ impl App {
         } else if self.lyrics_fullscreen.is_none() && self.lyrics_fullscreen_restoring.is_none() {
             self.window_geometry.remember(ctx);
         }
+    }
+
+    /// Gives the main window back its minimum size when the system has left
+    /// it far under it, as Windows does when the monitor it was on goes away
+    /// (#704). Once for each size the system leaves it at, so a window the
+    /// system keeps that small is not asked again every frame. Not for the
+    /// mini player, which sizes itself, nor a window that is minimized,
+    /// maximized, full screen or switching to the other one.
+    #[cfg(any(windows, test))]
+    fn refit_undersized_window(&mut self, ctx: &egui::Context) {
+        if self.window_hidden
+            || self.switch_intent
+            || self.settings.winamp_window
+            || self.lyrics_fullscreen.is_some()
+            || self.lyrics_fullscreen_restoring.is_some()
+            || crate::window::fixed_size()
+        {
+            return;
+        }
+        let refit = ctx.input(|input| {
+            let viewport = input.viewport();
+            let placed = viewport.minimized == Some(true)
+                || viewport.maximized == Some(true)
+                || viewport.fullscreen == Some(true);
+            let inner = viewport.inner_rect?.size();
+            (!placed).then_some(inner)
+        });
+        let id = egui::Id::new("refit-undersized-window");
+        let Some(inner) = refit else {
+            return;
+        };
+        let Some(size) = crate::window::refit_size(inner, ctx.zoom_factor()) else {
+            ctx.data_mut(|data| data.remove::<egui::Vec2>(id));
+            return;
+        };
+        if ctx.data(|data| data.get_temp::<egui::Vec2>(id)) == Some(inner) {
+            return;
+        }
+        ctx.data_mut(|data| data.insert_temp(id, inner));
+        log::info!(
+            "the main window was left at {} by {} points, under its minimum; resizing it",
+            inner.x.round(),
+            inner.y.round()
+        );
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
     }
 
     /// Whether the system reports the connection as metered or charged by
@@ -15591,7 +15643,22 @@ fn local_load(request: &PlayRequest, shuffle: bool) -> LoadSpec {
     }
 }
 
-/// Returns the final track as the autoplay seed when a plain list ends.
+/// What autoplay follows if a load ends with nothing after it. librespot
+/// cannot continue a plain list, which has no context URI. A song on its
+/// own is a context, and librespot asks Spotify what follows it as it
+/// starts; but it asks once, and when that request fails (#1393: Spotify
+/// answered 502 Bad Gateway every time) the song ends in silence. Its end
+/// asks again, as a list's end does.
+fn autoplay_list(load: &LoadSpec) -> Option<Vec<String>> {
+    match &load.context_uri {
+        None => Some(load.uris.clone()),
+        Some(uri) if uri.starts_with("spotify:track:") => Some(vec![uri.clone()]),
+        Some(_) => None,
+    }
+}
+
+/// Returns the final track as the autoplay seed when a plain list, or a
+/// song on its own, ends.
 fn autoplay_seed(
     list: Option<&[String]>,
     autoplay: bool,
@@ -24175,6 +24242,32 @@ mod tests {
         app
     }
 
+    /// #1233: pages are made sure of on every frame. A playlist whose songs
+    /// never arrive read its disk cache, and logged any failure, each time,
+    /// until the log filled the disk. One read per generation is enough.
+    #[test]
+    fn a_playlist_that_never_loads_reads_its_disk_cache_once() {
+        let mut app = test_app("playlist-cache-once");
+        app.auth = AuthStatus::Connected {
+            username: "alice".into(),
+        };
+        app.network_reachable = false;
+        let page = Page::Playlist("37i9dQZF1E8LT4nAANitx8".into());
+        for _ in 0..100 {
+            app.ensure_loaded(page.clone());
+        }
+        let loads = app.backend.take_playlist_cache_loads();
+        assert_eq!(loads.len(), 1, "{loads:?}");
+
+        // A read answered for an older generation is dropped, so an edit
+        // that starts a new generation asks again, once.
+        app.prepare_playlist_mutation("37i9dQZF1E8LT4nAANitx8");
+        for _ in 0..100 {
+            app.ensure_loaded(page.clone());
+        }
+        assert_eq!(app.backend.take_playlist_cache_loads().len(), 1);
+    }
+
     #[test]
     fn soloist_spotify_access_retries_missing_features_without_switching_player() {
         let mut app = test_app("soloist-spotify-access");
@@ -27747,6 +27840,55 @@ mod tests {
                 .collect();
             assert_eq!(commands, vec![was_fullscreen]);
         }
+    }
+
+    /// Windows leaves the main window far under its minimum when the monitor
+    /// it was on goes away (#704). The window asks for its minimum back, once
+    /// for each size it is left at, and never as the mini player or while
+    /// minimized.
+    #[test]
+    fn a_main_window_left_under_its_minimum_asks_for_it_back() {
+        fn frame(
+            ctx: &egui::Context,
+            app: &mut App,
+            size: egui::Vec2,
+            minimized: bool,
+        ) -> Vec<egui::Vec2> {
+            let mut input = egui::RawInput::default();
+            let viewport = input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
+            viewport.minimized = Some(minimized);
+            viewport.inner_rect = Some(egui::Rect::from_min_size(egui::pos2(40.0, 40.0), size));
+            let mut output = ctx.run_ui(input, |ui| app.refit_undersized_window(ui.ctx()));
+            output.textures_delta.clear();
+            output
+                .viewport_output
+                .remove(&egui::ViewportId::ROOT)
+                .map(|viewport| viewport.commands)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|command| match command {
+                    egui::ViewportCommand::InnerSize(size) => Some(size),
+                    _ => None,
+                })
+                .collect()
+        }
+        let min = egui::Vec2::from(crate::window::MAIN_MIN_SIZE);
+        let tiny = egui::vec2(247.0, 261.0);
+        let mut app = headless_app();
+        let ctx = egui::Context::default();
+        assert_eq!(frame(&ctx, &mut app, egui::vec2(1240.0, 800.0), false), []);
+        assert_eq!(frame(&ctx, &mut app, tiny, false), [min]);
+        // The system keeps it there: asked once, not every frame.
+        assert_eq!(frame(&ctx, &mut app, tiny, false), []);
+        // Left that small again later, it asks again.
+        assert_eq!(frame(&ctx, &mut app, min, false), []);
+        assert_eq!(frame(&ctx, &mut app, tiny, false), [min]);
+
+        let ctx = egui::Context::default();
+        assert_eq!(frame(&ctx, &mut app, tiny, true), []);
+        app.settings.winamp_window = true;
+        assert_eq!(frame(&ctx, &mut app, tiny, false), []);
+        app.backend.shutdown();
     }
 
     #[test]
@@ -35201,6 +35343,64 @@ mod tests {
             ..stopped.clone()
         };
         assert_eq!(autoplay_seed(Some(&list), true, &playing, &dropped), None);
+    }
+
+    /// #1393: a song on its own whose autoplay request failed as it started
+    /// ends with nothing after it; its end asks Spotify again. A playlist
+    /// or album carries on by itself, so it is never seeded.
+    #[test]
+    fn a_song_on_its_own_that_ends_in_silence_seeds_autoplay() {
+        let one = local_load(
+            &PlayRequest::tracks(vec!["spotify:track:last".into()]),
+            false,
+        );
+        let list = autoplay_list(&one);
+        assert_eq!(
+            list.as_deref(),
+            Some(&["spotify:track:last".to_string()][..])
+        );
+        let track = Some(crate::player::LocalTrack {
+            uri: "spotify:track:last".into(),
+            duration_ms: 200_000,
+            ..Default::default()
+        });
+        let playing = LocalState {
+            playback: Playback::Playing,
+            track: track.clone(),
+            position_ms: 198_500,
+            connected: true,
+            ..LocalState::default()
+        };
+        let stopped = LocalState {
+            playback: Playback::Stopped,
+            track,
+            connected: true,
+            ..LocalState::default()
+        };
+        assert_eq!(
+            autoplay_seed(list.as_deref(), true, &playing, &stopped).as_deref(),
+            Some("spotify:track:last")
+        );
+        assert_eq!(
+            autoplay_seed(list.as_deref(), false, &playing, &stopped),
+            None
+        );
+        let tracks = local_load(
+            &PlayRequest::tracks(vec!["spotify:track:a".into(), "spotify:track:b".into()]),
+            false,
+        );
+        assert_eq!(autoplay_list(&tracks), Some(tracks.uris.clone()));
+        for context in [
+            "spotify:playlist:p",
+            "spotify:album:a",
+            "spotify:station:track:t",
+        ] {
+            let load = LoadSpec {
+                context_uri: Some(context.into()),
+                ..LoadSpec::default()
+            };
+            assert_eq!(autoplay_list(&load), None, "{context}");
+        }
     }
 
     fn snapshot_at(percent: u8) -> LocalState {

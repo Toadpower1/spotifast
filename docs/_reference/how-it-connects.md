@@ -229,7 +229,23 @@ Pausing or playing during the reconnect works on that song. A song that runs
 out of fetched audio, or the next song, which needs a new audio key, waits
 for the new session. The song plays on through failed reconnection attempts
 that are retried; choosing something else, changing audio settings, signing
-out, or a reconnection that gives up stops it.
+out, or a reconnection that gives up stops it. A song that was loading when
+the session dropped is not reported as unavailable: the new session loads
+it.
+
+A connection can also die without the session noticing, for example when a
+VPN comes up or the computer moves to another network: the song's audio
+stops arriving, and so does a song chosen next. When the player has said
+nothing for 7 seconds while a song plays or loads, Spotifast takes the
+connection for stalled; librespot itself gives up after 8 seconds without
+audio and skips the song. Waiting for the audio output (a Bluetooth device
+opening, say) or for an audio key Spotify is holding back does not count.
+The song holds where its audio got to, shown loading, the session is ended
+as if it had dropped, and the replacement session loads the same song again
+from that point, with the same queue (#999). Pausing while it holds keeps
+it paused. Three such reconnects in ten minutes after which no sound
+played, or six in half an hour in all, stop the recovery; after that, a
+song whose audio does not arrive is skipped as before.
 
 ## What the client stores
 
@@ -849,8 +865,11 @@ API and librespot session. Signing out stops the child and deletes its saved
 key and pairing data. Soloist's own streaming traffic is not routed by
 Spotifast's proxy settings.
 
-On Linux with PipeWire, the managed child is given a private input through
-`--pipewire-device`. Native PipeWire streams apply the existing equalizer and
+On Linux with PipeWire as the audio server, the managed child is given a
+private input through `--pipewire-device`. A PipeWire with no sink or sound
+card, running beside PulseAudio, carries no route, and the child is started
+with `PIPEWIRE_REMOTE` naming a remote that doesn't exist, so it plays through
+PulseAudio. Native PipeWire streams apply the existing equalizer and
 feed the visualizers before volume, then play through the default output.
 Only that child's stream is held at unity gain; its documented volume events
 set the final processed gain. The route is temporary and local, and writes no
