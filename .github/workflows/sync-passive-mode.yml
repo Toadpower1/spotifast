@@ -53,14 +53,27 @@ jobs:
           }
 
           git merge upstream/main --no-commit --no-ff
+          $mergeExitCode = $LASTEXITCODE
 
-          if ($LASTEXITCODE -ne 0) {
+          if (Test-Path ".github\workflows") {
+            git restore --source=HEAD --staged --worktree .github/workflows
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not restore the Passive Mode workflows after merging upstream."
+            }
+          }
+
+          $unmergedPaths = @(git diff --name-only --diff-filter=U)
+          if ($unmergedPaths.Count -gt 0) {
             git status
             exit 1
           }
 
-          if (Test-Path ".github\workflows") {
-            git restore --source=HEAD --staged --worktree .github/workflows
+          if ($mergeExitCode -ne 0) {
+            git rev-parse --verify MERGE_HEAD *> $null
+            if ($LASTEXITCODE -ne 0) {
+              throw "The upstream merge failed before creating a merge to resolve."
+            }
           }
 
           git commit -m "Merge upstream main into passive-mode"
