@@ -259,8 +259,9 @@ song whose audio does not arrive is skipped as before.
   one from the installed copy's state it saves those grants again under
   entries of its own, never moving or deleting the installed copy's
   ([portable copies](/settings-and-files/#portable-copies)). Librespot retains its reusable credential in
-  memory; Spotifast owns persistence. Flatpak can talk to
-  `org.freedesktop.secrets` for this.
+  memory; Spotifast owns persistence. The Flatpak has no access to the
+  shared keyring: it seals each grant in its state folder with a key that
+  the Secret portal keeps for Spotifast alone.
   Version 0.7.1 still uses the older unencrypted files.
   See [migration, sign-out, and storage protection](/settings-and-files/).
 - Downloaded audio and artwork, in the cache directory, within the budget
@@ -339,6 +340,13 @@ cards from 175% (to the whole percent, from 114% and 163%). Page tint
 extraction and softened loading previews use 64-pixel thumbnails. These URLs
 remain unchanged and follow the configured proxy and normal artwork cache.
 Choosing an artwork size and reusing known details add no Web API request.
+
+A cover whose colour could not be read, because its thumbnail did not
+download, did not decode or the read did not finish, is read again after five
+seconds, then ten, three reads in all, and once more when the network comes
+back. Each read goes through the same thumbnail URL and artwork cache; cached
+bytes that do not decode are deleted from the cache first, so the next read
+downloads them again.
 
 A ready sharp cover stays visible until its replacement is ready. A 300-pixel
 grid cover already loaded for the same item can preview a larger page cover
@@ -713,18 +721,20 @@ during a wait.
 
 Spotify also pushes the Connect cluster to the session over its existing
 Dealer connection whenever playback changes anywhere. Spotifast reads the
-active device, collection, song, play or pause, shuffle, repeat and the
-active device's volume from each push. A new volume alone is shown straight from the push,
+active device, collection, song and its position, play or pause, shuffle,
+repeat and the active device's volume from each push. A new volume alone is shown straight from the push,
 so a volume turned on the speaker itself follows as Spotify reports it and
 costs no request. When anything else changed for another device, Spotifast
 asks the Web API for playback instead of waiting for its next regular
 poll. If a playback read is already pending, it finishes first; changes
 received after it started are folded into one follow-up. Any read started
 after a push already covers that change. Pushes are ignored when this
-computer is the active device both before and after; position-only updates
-cause no request. Polls caused by pushes are at least a second apart. The
-regular poll continues unchanged as a fallback, and without playback enabled
-there is no session and nothing is pushed.
+computer is the active device both before and after. A seek on another
+device counts as a change: the song is more than two seconds from where the
+push before put it by then. The position updates Spotify sends as a song
+plays on cause no request. Polls caused by pushes are at least a second
+apart. The regular poll continues unchanged as a fallback, and without
+playback enabled there is no session and nothing is pushed.
 
 Local playback has one output on every platform, fastframe-audio: CoreAudio on
 macOS, WASAPI on Windows, and on Linux PipeWire when it is running, otherwise a
@@ -858,8 +868,10 @@ in the playlist removes nothing; the playlist reloads and shows the error.
 Spotifast downloads it directly from Spotify, stores its personal key in the
 system credential store, and starts one child with a loopback-only WebSocket.
 The device must appear in the signed-in account's Spotify device list before
-local control is enabled. Basic commands and state use the local API;
-collection starts keep their offset through the existing playback request.
+local control is enabled. For the first twenty seconds after Soloist signs in,
+Spotifast asks for that list once a second, then every twelve seconds. Basic
+commands and state use the local API; collection starts keep their offset
+through the existing playback request.
 Library and metadata connections remain available through the existing Web
 API and librespot session. Signing out stops the child and deletes its saved
 key and pairing data. Soloist's own streaming traffic is not routed by

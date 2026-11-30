@@ -166,6 +166,13 @@ restarts the player, as described under Setup.
 Starting a collection at a chosen row goes
 through the existing Spotify playback request, retaining its context and
 position; it does not skip through earlier songs or shorten the playlist.
+A song played on its own, such as one from a search or the `play-uri` and
+`play-search` commands, goes to Soloist's
+documented `play` command with that song's URI while **Autoplay** is on, so
+Spotify loads it as a context of its own and continues with similar songs
+when it ends, as local playback does. With Shuffle Play, Spotifast turns
+shuffle on first. With Autoplay off, or a song resumed partway through, the
+play keeps the Spotify playback request, and the song stops at its end.
 
 Lyrics also keep their existing sources. Spotify's own lyrics are tried when
 the separate librespot session is signed in, even while Soloist plays. Soloist
@@ -178,6 +185,12 @@ activity panel also offers this approval when its connection is missing.
 Temporary LRCLIB overloads are retried, then search is tried if the exact lookup
 is still unavailable. Previously cached lyrics remain available during an
 outage; a failed request is never saved as "no lyrics".
+
+Soloist names only the first songs of its queue and sends the rest as bare
+song links. While the separate librespot session is signed in to the same
+account, Spotifast looks those songs up there in one batched read and keeps
+them for later reads, so every queued song shows its title, artist and
+length. Without that session, the unnamed songs show as they arrive.
 
 Soloist exposes queue additions and reads, but no public command to remove,
 reorder, clear or insert at the front of its queue. Those editing controls
@@ -260,9 +273,14 @@ Regular builds include native process capture on macOS 14.2 or newer and
 Windows build 20348 or newer (including Windows 11). On Mac, allow **System Audio
 Recording** for Spotifast, then play a song: a private Core Audio tap passes
 only Spotifast's Soloist child through its EQ, limiter and visualizers,
-including MilkDrop. Until capture receives audio, Soloist's ordinary output
-continues. Denying permission leaves ordinary playback available. Once routed,
-an output-device or sample-rate change stops the player, and Spotifast
+including MilkDrop. The tap reads Soloist on the default output's stream that
+holds the pair of channels the device plays stereo on, and keeps that pair. A
+stereo mixdown would fold every channel of a multichannel interface into two at
+a fraction of their level, about 22 dB down on a 24-output interface. A mono
+output, or a stereo pair split across two streams, still uses the mixdown.
+Until capture receives audio, Soloist's ordinary output continues. Denying
+permission leaves ordinary playback available. Once routed, an output-device,
+sample-rate or speaker-configuration change stops the player, and Spotifast
 restarts it.
 
 On Windows, WASAPI captures only the owned Soloist process and its children
@@ -294,7 +312,9 @@ Spotifast restarts it.
 
 Spotify's player starts at a level of its own every launch, so Spotifast keeps
 the level you left it at and gives it back once the player is signed in. This
-is saved in the session file.
+is saved in the session file. On Mac, Spotifast's slider keeps that level and
+the output level together, so the handover to capture plays what the slider
+shows whichever side of it the slider moved.
 
 Windows capture comes after Soloist's volume, so Spotifast undoes Soloist's
 volume curve for the visualizers: they keep their level as the volume falls.
@@ -312,8 +332,11 @@ those names alone do not establish an integration.
 
 ## Credentials, privacy and terms
 
-What Soloist prints goes to `soloist-output.log` in its private folder for your
-account, with your key removed, and each start replaces the file. It is not
+Soloist runs with `--verbose`, which names each file it opens. What it prints
+goes to `soloist-output.log` in its private folder for your account, with your
+key, your account name, your home folder, long identifiers and URL queries
+replaced, and each start replaces the file. On Linux Spotifast reads it through
+a terminal, which makes Soloist write each line as it happens. It is not
 part of `spotifast.log`. Read it before sharing it: it comes from Spotify's
 program, and Spotifast cannot say what else it contains.
 
