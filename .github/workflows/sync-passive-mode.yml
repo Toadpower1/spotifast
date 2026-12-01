@@ -17,14 +17,15 @@ concurrency:
 
 jobs:
   sync-and-build:
-    runs-on: windows-2025-vs2026
+    # Pas dit terug aan naar windows-2025-vs2026 als je een eigen self-hosted runner gebruikt
+    runs-on: windows-2025
 
     env:
-      CMAKE_GENERATOR: "Visual Studio 18 2026"
+      CMAKE_GENERATOR: "Visual Studio 17 2022"
 
     steps:
       - name: Checkout Passive Mode branch
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
         with:
           ref: passive-mode
           fetch-depth: 0
@@ -55,27 +56,28 @@ jobs:
           git merge upstream/main --no-commit --no-ff
           $mergeExitCode = $LASTEXITCODE
 
-          if (Test-Path ".github\workflows") {
-            git restore --source=HEAD --staged --worktree .github/workflows
-
-            if ($LASTEXITCODE -ne 0) {
-              throw "Could not restore the Passive Mode workflows after merging upstream."
-            }
+          # Check whether a merge is actually in progress.
+          git rev-parse --verify MERGE_HEAD 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Merge could not be started (exit code $mergeExitCode)."
           }
 
-          $unmergedPaths = @(git diff --name-only --diff-filter=U)
-          if ($unmergedPaths.Count -gt 0) {
+          # Preserve our own GitHub workflows and resolve any conflicts inside the workflow directory.
+          git restore --source=HEAD --staged --worktree -- .github/workflows
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to restore workflow files."
+          }
+
+          # Check for remaining source-code conflicts.
+          $conflicts = @(git diff --name-only --diff-filter=U)
+          if ($conflicts.Count -gt 0) {
+            Write-Host "Unresolved merge conflicts:"
+            $conflicts | ForEach-Object { Write-Host $_ }
             git status
             exit 1
           }
 
-          if ($mergeExitCode -ne 0) {
-            git rev-parse --verify MERGE_HEAD *> $null
-            if ($LASTEXITCODE -ne 0) {
-              throw "The upstream merge failed before creating a merge to resolve."
-            }
-          }
-
+          Write-Host "Merge completed without unresolved conflicts."
           git commit -m "Merge upstream main into passive-mode"
 
           $after = (git rev-parse HEAD).Trim()
@@ -162,14 +164,14 @@ jobs:
           cargo build --locked --release
 
           CMake generator:
-          Visual Studio 18 2026
+          $env:CMAKE_GENERATOR
           "@ | Set-Content -Encoding UTF8 dist\README.txt
 
           Compress-Archive -Path dist\* -DestinationPath "spotifast-passive-$version-windows-x64.zip" -Force
           "SPOTIFAST_VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Upload current Windows build
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: spotifast-passive-${{ env.SPOTIFAST_VERSION }}-windows
           path: spotifast-passive-${{ env.SPOTIFAST_VERSION }}-windows-x64.zip
