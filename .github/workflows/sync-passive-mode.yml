@@ -17,15 +17,15 @@ concurrency:
 
 jobs:
   sync-and-build:
-    # Pas dit terug aan naar windows-2025-vs2026 als je een eigen self-hosted runner gebruikt
-    runs-on: windows-2025
+    runs-on: windows-latest
+    timeout-minutes: 90
 
     env:
-      CMAKE_GENERATOR: "Visual Studio 17 2022"
+      CMAKE_GENERATOR: Ninja
 
     steps:
       - name: Checkout Passive Mode branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: passive-mode
           fetch-depth: 0
@@ -34,53 +34,54 @@ jobs:
         id: sync
         shell: pwsh
         run: |
+          # A merge conflict is expected to return a nonzero exit code.
+          # Handle native-command exit codes explicitly in this step.
+          $PSNativeCommandUseErrorActionPreference = $false
           git config user.name "github-actions[bot]"
+          if ($LASTEXITCODE -ne 0) { throw "Git config failed." }
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ($LASTEXITCODE -ne 0) { throw "Git config failed." }
 
-          if (git remote get-url upstream 2>$null) {
-            git remote set-url upstream https://github.com/crmne/spotifast.git
-          } else {
-            git remote add upstream https://github.com/crmne/spotifast.git
-          }
-
-          git fetch upstream main --tags
+          git fetch --no-tags https://github.com/crmne/spotifast.git '+refs/heads/main:refs/remotes/upstream/main'
+          if ($LASTEXITCODE -ne 0) { throw "Upstream fetch failed." }
 
           $before = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "Could not read HEAD." }
           git merge-base --is-ancestor upstream/main HEAD
-          if ($LASTEXITCODE -eq 0) {
+          $ancestorStatus = $LASTEXITCODE
+          if ($ancestorStatus -eq 0) {
+            Write-Host "Already up to date with upstream."
             "changed=false" >> $env:GITHUB_OUTPUT
             "sha=$before" >> $env:GITHUB_OUTPUT
             exit 0
           }
+          if ($ancestorStatus -ne 1) { throw "Could not check upstream ancestry." }
 
           git merge upstream/main --no-commit --no-ff
-          $mergeExitCode = $LASTEXITCODE
+          $mergeStatus = $LASTEXITCODE
+          # Even a merge with conflicts normally leaves MERGE_HEAD.
+          git rev-parse --verify MERGE_HEAD
+          if ($LASTEXITCODE -ne 0) { throw "Merge could not start (exit $mergeStatus)." }
 
-          # Check whether a merge is actually in progress.
-          git rev-parse --verify MERGE_HEAD 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            throw "Merge could not be started (exit code $mergeExitCode)."
-          }
-
-          # Preserve our own GitHub workflows and resolve any conflicts inside the workflow directory.
+          # Keep the fork's workflow tree, including resolving conflicts there.
+          # The automatic token must not modify .github/workflows files.
           git restore --source=HEAD --staged --worktree -- .github/workflows
-          if ($LASTEXITCODE -ne 0) {
-            throw "Failed to restore workflow files."
-          }
+          if ($LASTEXITCODE -ne 0) { throw "Could not restore workflow files." }
 
-          # Check for remaining source-code conflicts.
           $conflicts = @(git diff --name-only --diff-filter=U)
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect merge conflicts." }
           if ($conflicts.Count -gt 0) {
-            Write-Host "Unresolved merge conflicts:"
+            Write-Host "Unresolved conflicts outside workflow files:"
             $conflicts | ForEach-Object { Write-Host $_ }
-            git status
-            exit 1
+            git status --short
+            throw "Manual source-code merge required. Nothing has been pushed."
           }
 
-          Write-Host "Merge completed without unresolved conflicts."
           git commit -m "Merge upstream main into passive-mode"
+          if ($LASTEXITCODE -ne 0) { throw "Could not commit merge." }
 
           $after = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "Could not read merged HEAD." }
           "changed=true" >> $env:GITHUB_OUTPUT
           "sha=$after" >> $env:GITHUB_OUTPUT
 
@@ -102,6 +103,8 @@ jobs:
         run: |
           cmake --version
           clang --version
+          ninja --version
+          if ($LASTEXITCODE -ne 0) { throw "Ninja not available." }
           Write-Host "CMAKE_GENERATOR=$env:CMAKE_GENERATOR"
 
           if (Test-Path "C:\vcpkg\vcpkg.exe") {
@@ -128,6 +131,11 @@ jobs:
               "LIBCLANG_PATH=$clangBin" >> $env:GITHUB_ENV
             }
           }
+
+      - name: MSVC environment for libprojectM
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
       - name: Build Passive Mode with MilkDrop
         shell: pwsh
@@ -164,14 +172,14 @@ jobs:
           cargo build --locked --release
 
           CMake generator:
-          $env:CMAKE_GENERATOR
+          Ninja (MSVC x64)
           "@ | Set-Content -Encoding UTF8 dist\README.txt
 
           Compress-Archive -Path dist\* -DestinationPath "spotifast-passive-$version-windows-x64.zip" -Force
           "SPOTIFAST_VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Upload current Windows build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: spotifast-passive-${{ env.SPOTIFAST_VERSION }}-windows
           path: spotifast-passive-${{ env.SPOTIFAST_VERSION }}-windows-x64.zip
